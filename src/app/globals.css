@@ -198,11 +198,10 @@ ul.plain {
 
 /* Wordmark (placeholder logo) */
 .wordmark {
-  display: inline-flex;
-  align-items: center;
-  gap: 10px;
-  font: 600 0.82rem/1 var(--sans);
-  letter-spacing: 0.42em;
+  display: block;
+  height: 30px;
+  width: auto;
+  overflow: visible;
 }
 
 /* Navigation */

@@ -35,7 +35,10 @@ export function Footer() {
           ))}
         </div>
       </div>
-      <p className="footer__fine">© {new Date().getFullYear()} Mosaics. Made in Bahrain.</p>
+      <p className="footer__fine">
+        © {new Date().getFullYear()} Mosaics. Made in Bahrain. Map data ©{" "}
+        <a href="https://www.openstreetmap.org/copyright">OpenStreetMap contributors</a> and Natural Earth.
+      </p>
     </footer>
   );
 }

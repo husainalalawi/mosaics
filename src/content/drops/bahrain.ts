@@ -34,7 +34,7 @@ export const bahrain: Drop = {
       "For anyone who collects places. Unisex, made to be worn from a morning on the water to a night in the city.",
     ingredients:
       "Alcohol denat., parfum (fragrance), aqua (water). Full INCI list and allergens to be confirmed by the perfumer.",
-    bottle: ["50 ml / 1.7 fl oz", "Eau de parfum", "Hand-finished glass with mosaic-tile cap", "Refill programme coming"],
+    bottle: ["50 ml / 1.7 fl oz", "Eau de parfum", "Chrome cap, amber glass and a mosaic-tiled base showing a fort, a palm and the sea", "Refill programme coming"],
   },
   story: {
     lead: "Why Bahrain first? Because it is where we began, and because few places hold so many stories in so little land.",
