@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { ViewTransition } from "react";
 import { notFound } from "next/navigation";
 import { drops, getDrop } from "@/content/drops";
 import { Bottle } from "@/components/Bottle";
@@ -31,7 +32,10 @@ export default async function DropPage({ params }: { params: Promise<{ slug: str
       <section className="drop-hero">
         <div className="drop-hero__media">
           <div className="drop-hero__stage">
-            <Bottle drop={drop} />
+            {/* Pairs with the landing journey's reveal bottle for the shared-element transition. */}
+            <ViewTransition name={`bottle-${drop.slug}`} share="bottle-morph" default="none">
+              <Bottle drop={drop} />
+            </ViewTransition>
           </div>
           <div className="drop-hero__thumbs">
             <Placeholder label="Bottle, side" ratio="1 / 1" />

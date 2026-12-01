@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, ViewTransition } from "react";
 import { geoGraticule10, geoOrthographic, geoPath, type GeoPermissibleObjects } from "d3-geo";
 import type { FeatureCollection, Geometry } from "geojson";
 import type { Drop } from "@/content/types";
@@ -36,6 +36,12 @@ const lerpAngle = (a: number, b: number, t: number) => {
   return a + d * t;
 };
 const RAD = Math.PI / 180;
+// Scroll smoothing: the camera closes about 10% of the gap every 1/60 s, whatever the screen's refresh rate.
+const FOLLOW = 6.3;
+// How fast a flicked globe slows to a stop (per second). About one second of glide.
+const SPIN_DECAY = 3.2;
+// How far story lines rise as they fade in, in px.
+const RISE = 24;
 
 function camera(p: number, time: number, drop: Drop, drag: { lon: number; lat: number }, still: boolean) {
   const [tLon, tLat] = drop.coordinates;
@@ -67,10 +73,15 @@ export function Journey({ drop }: { drop: Drop }) {
     const canvas = canvasRef.current!;
     const ctx = canvas.getContext("2d")!;
     const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const rise = still ? 0 : RISE;
+    // A scene fades in and out as one. With data-stagger, its [data-part] children arrive one after another
+    // (each starts `stagger` of scroll after the last) while the scene still leaves as a single block.
     const overlays = Array.from(stage.querySelectorAll<HTMLElement>("[data-in]")).map((el) => ({
       el,
       inn: el.dataset.in!.split(",").map(Number),
       out: (el.dataset.out ?? "2,3").split(",").map(Number),
+      stagger: Number(el.dataset.stagger ?? 0),
+      parts: Array.from(el.querySelectorAll<HTMLElement>("[data-part]")),
     }));
 
     const css = getComputedStyle(document.documentElement);
@@ -83,7 +94,10 @@ export function Journey({ drop }: { drop: Drop }) {
     let target = 0, p = 0;
     let visible = true;
     let raf = 0;
+    let dirty = true; // something changed that the canvas hasn't drawn yet
+    let last = performance.now();
     const drag = { lon: 0, lat: 0 };
+    const spin = { lon: 0, lat: 0 }; // glide after a flick, degrees per second
     const start = performance.now();
 
     Promise.all(["/geo/dots.json", "/geo/land.json", "/geo/gulf-10m.json"].map((u) => fetch(u).then((r) => r.json())))
@@ -91,6 +105,7 @@ export function Journey({ drop }: { drop: Drop }) {
         const arr = new Float32Array(dots.length);
         for (let i = 0; i < dots.length; i++) arr[i] = dots[i] / 10;
         geo = { dots: arr, land, region };
+        dirty = true;
       })
       .catch(() => {});
 
@@ -100,6 +115,7 @@ export function Journey({ drop }: { drop: Drop }) {
       h = stage.clientHeight;
       canvas.width = Math.round(w * dpr);
       canvas.height = Math.round(h * dpr);
+      dirty = true;
     };
     const readScroll = () => {
       const rect = section.getBoundingClientRect();
@@ -293,24 +309,60 @@ export function Journey({ drop }: { drop: Drop }) {
 
     const tick = (now: number) => {
       raf = requestAnimationFrame(tick);
+      const dt = Math.min(0.1, (now - last) / 1000);
+      last = now;
       if (!visible) return;
-      p = still ? target : p + (target - p) * 0.1;
+
+      const before = p;
+      p = still ? target : p + (target - p) * (1 - Math.exp(-dt * FOLLOW));
       if (Math.abs(target - p) < 0.0001) p = target;
+
+      if (!dragging && (spin.lon || spin.lat)) {
+        drag.lon += spin.lon * dt;
+        drag.lat = clamp(drag.lat + spin.lat * dt, -40, 40);
+        const k = Math.exp(-dt * SPIN_DECAY);
+        spin.lon *= k;
+        spin.lat *= k;
+        if (Math.hypot(spin.lon, spin.lat) < 0.5) spin.lon = spin.lat = 0;
+        dirty = true;
+      }
+
+      // The drifting globe and the pulsing marker need every frame until the island scene.
+      // After that, only redraw when the scroll position or the canvas actually changed.
+      const live = !still && p < 0.56;
+      if (p === before && !live && !dirty && !dragging) return;
+      dirty = false;
+
       canvas.style.opacity = String(1 - 0.7 * range(0.82, 0.92, p));
       for (const o of overlays) {
-        const op = range(o.inn[0], o.inn[1], p) * (1 - range(o.out[0], o.out[1], p));
+        const enter = range(o.inn[0], o.inn[1], p);
+        const op = enter * (1 - range(o.out[0], o.out[1], p));
         o.el.style.opacity = op.toFixed(3);
-        o.el.style.transform = `translate3d(0, ${((1 - op) * 24).toFixed(1)}px, 0)`;
         o.el.style.visibility = op < 0.01 ? "hidden" : "visible";
+        if (!o.parts.length) {
+          o.el.style.transform = `translate3d(0, ${((1 - op) * rise).toFixed(1)}px, 0)`;
+          continue;
+        }
+        const span = o.inn[1] - o.inn[0];
+        o.parts.forEach((part, i) => {
+          const a = o.inn[0] + i * o.stagger;
+          const e = range(a, a + span, p);
+          if (i > 0) part.style.opacity = e.toFixed(3); // the first part arrives with the scene itself
+          part.style.translate = `0 ${((1 - e) * rise).toFixed(1)}px`;
+        });
       }
       draw((now - start) / 1000);
     };
 
     // Drag to spin the globe in the opening scene
     let dragging: { x: number; y: number; lon: number; lat: number } | null = null;
+    // Recent pointer samples, so a flick keeps the globe turning with the speed it was let go at.
+    let samples: { t: number; lon: number; lat: number }[] = [];
     const onDown = (e: PointerEvent) => {
       if (p > 0.1) return;
       dragging = { x: e.clientX, y: e.clientY, lon: drag.lon, lat: drag.lat };
+      spin.lon = spin.lat = 0; // catching a spinning globe stops it under the finger
+      samples = [{ t: e.timeStamp, lon: drag.lon, lat: drag.lat }];
       canvas.setPointerCapture(e.pointerId);
     };
     const onMove = (e: PointerEvent) => {
@@ -318,8 +370,20 @@ export function Journey({ drop }: { drop: Drop }) {
       const s = 180 / (Math.min(w, h) * 0.9);
       drag.lon = dragging.lon - (e.clientX - dragging.x) * s;
       drag.lat = clamp(dragging.lat + (e.clientY - dragging.y) * s, -40, 40);
+      samples.push({ t: e.timeStamp, lon: drag.lon, lat: drag.lat });
+      if (samples.length > 6) samples.shift();
     };
-    const onUp = () => (dragging = null);
+    const onUp = (e: PointerEvent) => {
+      if (!dragging) return;
+      dragging = null;
+      const first = samples[0];
+      const age = (e.timeStamp - first.t) / 1000;
+      // Only a release that was still moving in the last ~100 ms counts as a flick.
+      if (!still && age > 0.008 && e.timeStamp - samples[samples.length - 1].t < 100) {
+        spin.lon = clamp((drag.lon - first.lon) / age, -360, 360);
+        spin.lat = clamp((drag.lat - first.lat) / age, -120, 120);
+      }
+    };
 
     const io = new IntersectionObserver(([entry]) => (visible = entry.isIntersecting));
     io.observe(section);
@@ -341,6 +405,10 @@ export function Journey({ drop }: { drop: Drop }) {
       ro.disconnect();
       window.removeEventListener("scroll", readScroll);
       window.removeEventListener("resize", readScroll);
+      canvas.removeEventListener("pointerdown", onDown);
+      canvas.removeEventListener("pointermove", onMove);
+      canvas.removeEventListener("pointerup", onUp);
+      canvas.removeEventListener("pointercancel", onUp);
     };
   }, [drop]);
 
@@ -370,36 +438,40 @@ export function Journey({ drop }: { drop: Drop }) {
           Scroll to begin <span />
         </div>
 
-        <div className="scene scene--course" data-in="0.18,0.24" data-out="0.38,0.44">
-          <p className="eyebrow">Setting a course</p>
-          <p className="scene__line">
+        <div className="scene scene--course" data-in="0.18,0.24" data-out="0.38,0.44" data-stagger="0.012">
+          <p className="eyebrow" data-part>Setting a course</p>
+          <p className="scene__line" data-part>
             {drop.number} · {drop.coordinates[1].toFixed(2)}° N, {drop.coordinates[0].toFixed(2)}° E
           </p>
         </div>
 
-        <div className="scene scene--destination" data-in="0.58,0.64" data-out="0.78,0.83">
-          <p className="eyebrow">{drop.chapterLine}</p>
-          <h2>
+        <div className="scene scene--destination" data-in="0.58,0.64" data-out="0.78,0.83" data-stagger="0.012">
+          <p className="eyebrow" data-part>{drop.chapterLine}</p>
+          <h2 data-part>
             Drop {drop.number} <span>—</span> {drop.destination}
           </h2>
-          <p className="scene__tagline">{drop.tagline}</p>
-          <p>{drop.intro}</p>
+          <p className="scene__tagline" data-part>{drop.tagline}</p>
+          <p data-part>{drop.intro}</p>
         </div>
 
-        <div className="scene scene--reveal" data-in="0.84,0.92">
-          <Link href={`/drops/${drop.slug}`} className="reveal__bottle" aria-label={`Explore ${f.name}`}>
-            <Bottle drop={drop} />
+        {/* The bottle lands first, then its story follows line by line. */}
+        <div className="scene scene--reveal" data-in="0.84,0.9" data-stagger="0.014">
+          <Link href={`/drops/${drop.slug}`} className="reveal__bottle" aria-label={`Explore ${f.name}`} data-part>
+            {/* Same name as the product page's hero bottle, so clicking through carries the bottle across. */}
+            <ViewTransition name={`bottle-${drop.slug}`} share="bottle-morph" default="none">
+              <Bottle drop={drop} />
+            </ViewTransition>
           </Link>
           <div className="reveal__copy">
-            <p className="eyebrow">
+            <p className="eyebrow" data-part>
               Drop {drop.number} · {drop.destination}
             </p>
-            <h2>{f.name}</h2>
-            <p>{f.shortDescription}</p>
-            <p className="reveal__meta">
+            <h2 data-part>{f.name}</h2>
+            <p data-part>{f.shortDescription}</p>
+            <p className="reveal__meta" data-part>
               Eau de parfum · {f.sizeMl} ml · {formatPrice(f.price.amount, f.price.currency)}
             </p>
-            <Link href={`/drops/${drop.slug}`} className="button">
+            <Link href={`/drops/${drop.slug}`} className="button" data-part>
               Explore Drop {drop.number}
             </Link>
           </div>

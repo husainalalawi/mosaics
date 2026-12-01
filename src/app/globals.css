@@ -13,6 +13,10 @@
   --max: 1280px;
   --serif: var(--font-serif), "Times New Roman", serif;
   --sans: var(--font-sans), system-ui, sans-serif;
+  /* Motion: one set of curves for the whole site */
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1); /* things arriving or responding */
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1); /* things moving across the screen */
+  --press: 160ms; /* press feedback */
 }
 
 *,
@@ -131,20 +135,31 @@ ul.plain {
   text-transform: uppercase;
   text-decoration: none;
   cursor: pointer;
-  transition: background 0.25s, color 0.25s;
+  transition:
+    background-color 200ms ease,
+    border-color 200ms ease,
+    color 200ms ease,
+    transform var(--press) var(--ease-out);
 }
-.button:hover:not(:disabled) {
-  background: var(--pearl);
-  color: var(--ink);
+@media (hover: hover) and (pointer: fine) {
+  .button:hover:not(:disabled) {
+    background: var(--pearl);
+    color: var(--ink);
+  }
+}
+.button:active:not(:disabled) {
+  transform: scale(0.97);
 }
 .button--solid {
   background: var(--accent);
   border-color: var(--accent);
   color: var(--ink);
 }
-.button--solid:hover:not(:disabled) {
-  background: var(--accent-soft);
-  border-color: var(--accent-soft);
+@media (hover: hover) and (pointer: fine) {
+  .button--solid:hover:not(:disabled) {
+    background: var(--accent-soft);
+    border-color: var(--accent-soft);
+  }
 }
 .button--block {
   width: 100%;
@@ -183,11 +198,23 @@ ul.plain {
   justify-content: space-between;
   gap: 24px;
   padding: 22px var(--gutter);
-  transition: background 0.3s, backdrop-filter 0.3s;
+  isolation: isolate;
 }
-.nav--solid {
+/* The frosted bar fades in as one layer; the blur itself never animates (costly, especially in Safari). */
+.nav::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
   background: rgba(10, 12, 14, 0.82);
   backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  opacity: 0;
+  transition: opacity 300ms ease;
+  pointer-events: none;
+}
+.nav--solid::before {
+  opacity: 1;
 }
 .nav__logo {
   text-decoration: none;
@@ -243,7 +270,7 @@ ul.plain {
 .nav__menu span {
   height: 1px;
   background: var(--pearl);
-  transition: transform 0.25s;
+  transition: transform 250ms var(--ease-in-out);
 }
 .nav--open .nav__menu span:first-child {
   transform: translateY(7px) rotate(45deg);
@@ -266,7 +293,7 @@ ul.plain {
     background: rgba(10, 12, 14, 0.97);
     opacity: 0;
     pointer-events: none;
-    transition: opacity 0.3s;
+    transition: opacity 250ms var(--ease-out);
   }
   .nav__links a {
     font-family: var(--serif);
@@ -381,6 +408,11 @@ ul.plain {
 .scene a {
   pointer-events: auto;
 }
+/* Until the journey script takes over, only the opening scene shows (no flash of every scene stacked). */
+.scene[data-in]:not(.scene--world) {
+  opacity: 0;
+  visibility: hidden;
+}
 .scene--world {
   left: 50%;
   top: 50%;
@@ -480,10 +512,16 @@ ul.plain {
   justify-self: end;
   width: min(30vw, 340px);
   filter: drop-shadow(0 40px 60px rgba(0, 0, 0, 0.6));
-  transition: transform 0.5s cubic-bezier(0.2, 0.8, 0.2, 1);
+  transition: transform 500ms var(--ease-out);
 }
-.reveal__bottle:hover {
-  transform: translateY(-6px) rotate(-1.5deg);
+.reveal__bottle:active {
+  transform: scale(0.98);
+  transition-duration: var(--press);
+}
+@media (hover: hover) and (pointer: fine) {
+  .reveal__bottle:hover {
+    transform: translateY(-6px) rotate(-1.5deg);
+  }
 }
 .reveal__copy {
   max-width: 460px;
@@ -534,6 +572,33 @@ ul.plain {
   .bottle-sheen,
   .scroll-hint span {
     animation: none;
+  }
+}
+
+/* The bottle carries over from the landing journey into the product page. */
+::view-transition-group(.bottle-morph) {
+  animation-duration: 550ms;
+  animation-timing-function: var(--ease-in-out);
+}
+::view-transition-image-pair(.bottle-morph) {
+  animation-name: bottle-via-blur;
+}
+@keyframes bottle-via-blur {
+  35% {
+    filter: blur(1px);
+  }
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 300ms;
+}
+@media (prefers-reduced-motion: reduce) {
+  /* No travel across the screen: the pages simply crossfade. */
+  ::view-transition-group(.bottle-morph) {
+    animation: none;
+  }
+  ::view-transition-image-pair(.bottle-morph) {
+    animation-name: none;
   }
 }
 
@@ -733,6 +798,12 @@ details > ul {
   color: inherit;
   font-size: 1.1rem;
   cursor: pointer;
+}
+.qty button {
+  transition: transform var(--press) var(--ease-out);
+}
+.qty button:active:not(:disabled) {
+  transform: scale(0.95);
 }
 .qty button:disabled {
   opacity: 0.3;
