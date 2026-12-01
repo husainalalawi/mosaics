@@ -12,6 +12,17 @@ npm run dev        # http://localhost:3000
 npm run build      # production build
 ```
 
+## Test it with Playwright
+
+```bash
+npx playwright install chromium   # first time only
+npm test                          # builds the site, serves it, runs the tests on desktop and mobile
+npm run test:ui                   # same, in Playwright's visual runner
+npx playwright show-report        # open the last HTML report
+```
+
+To record the landing journey as a video, start the site (`npm run build && npx next start -p 3100`) and run `npm run record` (add `-- --mobile` for a phone-sized one). Videos land in `recordings/`.
+
 Without Shopify credentials everything works except the final checkout handoff, which shows "Checkout isn't connected yet."
 
 ## Pages
