@@ -10,7 +10,6 @@ export default function TrackOrderPage() {
   return (
     <div className="page narrow">
       <header className="page-head">
-        <p className="eyebrow">Order tracking</p>
         <h1>Where is my order?</h1>
       </header>
       <ol className="steps">

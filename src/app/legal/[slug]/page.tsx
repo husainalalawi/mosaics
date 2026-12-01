@@ -18,7 +18,6 @@ export default async function LegalPage({ params }: { params: Promise<{ slug: st
   return (
     <div className="page narrow legal">
       <header className="page-head">
-        <p className="eyebrow">Legal</p>
         <h1>{page.title}</h1>
         <DraftNote>Outline only. To be written and reviewed by a lawyer before launch.</DraftNote>
       </header>

@@ -13,7 +13,6 @@ export default function ExperiencePage() {
       <header className="experience__hero">
         <Placeholder label={`${drop.destination}, from the water`} ratio="21 / 9" />
         <div className="experience__hero-copy">
-          <p className="eyebrow">The Experience · Drop {drop.number} — {drop.destination}</p>
           <h1>{x.headline}</h1>
           <p>{x.summary}</p>
         </div>
@@ -79,7 +78,6 @@ export default function ExperiencePage() {
       </section>
 
       <section className="drop-experience">
-        <p className="eyebrow">Your ticket</p>
         <h2>Every bottle of Drop {drop.number} is an entry.</h2>
         <Link href={`/drops/${drop.slug}`} className="button">Explore Drop {drop.number}</Link>
       </section>

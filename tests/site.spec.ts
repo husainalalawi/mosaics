@@ -36,6 +36,35 @@ test("landing journey flies from the globe to the bottle", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("the bottle carries over into the product page", async ({ page }) => {
+  await page.goto("/");
+  await scrollJourneyTo(page, 0.99);
+  // Record which elements take part in the page transition.
+  await page.evaluate(() => {
+    const w = window as unknown as { __vt: string[] };
+    w.__vt = [];
+    const start = document.startViewTransition.bind(document);
+    document.startViewTransition = ((...args: Parameters<typeof start>) => {
+      const vt = start(...args);
+      vt.ready.then(() => (w.__vt = document.getAnimations().map((a) => String((a.effect as KeyframeEffect).pseudoElement))));
+      return vt;
+    }) as typeof document.startViewTransition;
+  });
+  await page.locator(".reveal__bottle").click();
+  await expect(page).toHaveURL(/\/drops\/bahrain$/);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __vt: string[] }).__vt.join(" "))).toContain("view-transition-group(bottle-bahrain)");
+});
+
+test("with reduced motion, story lines fade without sliding", async ({ browser }) => {
+  const page = await browser.newPage({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await scrollJourneyTo(page, 0.7);
+  await expect(page.getByRole("heading", { name: /Drop 001 — Bahrain/i })).toBeVisible();
+  const translates = await page.locator(".scene--destination [data-part]").evaluateAll((els) => els.map((e) => (e as HTMLElement).style.translate));
+  expect(translates.every((t) => t === "0px" || t === "0px 0px" || t === "")).toBe(true);
+  await page.close();
+});
+
 test("add to bag, change quantity, remove", async ({ page }) => {
   const errors = trackErrors(page);
   await page.goto("/drops/bahrain");
@@ -61,6 +90,23 @@ test("add to bag, change quantity, remove", async ({ page }) => {
   await page.getByRole("button", { name: "Remove" }).click();
   await expect(page.getByRole("heading", { name: "Your bag is empty." })).toBeVisible();
   expect(errors).toEqual([]);
+});
+
+test("a removed line can be undone", async ({ page }) => {
+  await page.goto("/drops/bahrain");
+  await page.getByRole("button", { name: "Add to bag" }).click();
+  await page.goto("/cart");
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("heading", { name: "Your bag is empty." })).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".line")).toHaveCount(1);
+});
+
+test("the chapter tracker jumps straight to the bottle", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Two Seas" }).click();
+  await expect(page.getByRole("link", { name: "Explore Drop 001" })).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole("button", { name: "Two Seas" })).toHaveAttribute("aria-current", "step");
 });
 
 test("bag survives a reload", async ({ page }) => {
