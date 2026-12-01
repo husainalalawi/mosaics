@@ -1,4 +1,5 @@
-// Builds the small geo files the landing journey needs from Natural Earth (world-atlas, public domain).
+// Builds the small geo files the landing journey needs from Natural Earth (world-atlas, public domain),
+// with Bahrain itself from OpenStreetMap (see step 3).
 // Run with `npm run geo`. Output goes to public/geo/ and is committed.
 import { readFileSync, writeFileSync, mkdirSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -41,6 +42,12 @@ gulf.features.forEach((f) => {
   f.geometry.coordinates = roundCoords(f.geometry.coordinates, 4);
   f.properties = { id: f.id, name: f.properties.name };
 });
+// Natural Earth simplifies Bahrain to a single island (no Muharraq, Sitra, Amwaj, Durrat Al Bahrain or Hawar),
+// so Bahrain itself comes from OpenStreetMap's coastline instead: scripts/data/bahrain-osm.geojson.
+// That file is OpenStreetMap data, (c) OpenStreetMap contributors, ODbL 1.0; the site credits it in the footer.
+const bahrain = JSON.parse(readFileSync("scripts/data/bahrain-osm.geojson", "utf8"));
+const bh = gulf.features.find((f) => f.properties.id === "048");
+bh.geometry = bahrain.geometry;
 writeFileSync("public/geo/gulf-10m.json", JSON.stringify(gulf));
 
 console.log(`dots: ${dots.length / 2}, gulf features: ${gulf.features.length}`);
