@@ -8,7 +8,6 @@ export default function ContactPage() {
   return (
     <div className="page contact">
       <header className="page-head">
-        <p className="eyebrow">Contact</p>
         <h1>Get in touch.</h1>
         <p>We usually reply within one working day.</p>
       </header>

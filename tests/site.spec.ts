@@ -92,6 +92,23 @@ test("add to bag, change quantity, remove", async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test("a removed line can be undone", async ({ page }) => {
+  await page.goto("/drops/bahrain");
+  await page.getByRole("button", { name: "Add to bag" }).click();
+  await page.goto("/cart");
+  await page.getByRole("button", { name: "Remove" }).click();
+  await expect(page.getByRole("heading", { name: "Your bag is empty." })).toBeVisible();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.locator(".line")).toHaveCount(1);
+});
+
+test("the chapter tracker jumps straight to the bottle", async ({ page }) => {
+  await page.goto("/");
+  await page.getByRole("button", { name: "Two Seas" }).click();
+  await expect(page.getByRole("link", { name: "Explore Drop 001" })).toBeVisible({ timeout: 8000 });
+  await expect(page.getByRole("button", { name: "Two Seas" })).toHaveAttribute("aria-current", "step");
+});
+
 test("bag survives a reload", async ({ page }) => {
   await page.goto("/drops/bahrain");
   await page.getByRole("button", { name: "Add to bag" }).click();

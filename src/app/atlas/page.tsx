@@ -9,7 +9,6 @@ export default function AtlasPage() {
   return (
     <div className="page atlas">
       <header className="page-head">
-        <p className="eyebrow">The Atlas</p>
         <h1>Every destination, <em>chapter by chapter.</em></h1>
       </header>
       <ul className="atlas__grid">

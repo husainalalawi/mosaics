@@ -42,6 +42,9 @@ const FOLLOW = 6.3;
 const SPIN_DECAY = 3.2;
 // How far story lines rise as they fade in, in px.
 const RISE = 24;
+// Where each chapter of the flight ends (World | Course | Destination | Bottle), and where a jump to it lands.
+const SCENE_BOUNDS = [0.15, 0.5, 0.84];
+const SCENE_STOPS = [0, 0.3, 0.7, 0.98];
 
 function camera(p: number, time: number, drop: Drop, drag: { lon: number; lat: number }, still: boolean) {
   const [tLon, tLat] = drop.coordinates;
@@ -66,6 +69,7 @@ export function Journey({ drop }: { drop: Drop }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const coordRef = useRef<HTMLSpanElement>(null);
   const altRef = useRef<HTMLSpanElement>(null);
+  const scenesRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     const section = sectionRef.current!;
@@ -334,6 +338,15 @@ export function Journey({ drop }: { drop: Drop }) {
       dirty = false;
 
       canvas.style.opacity = String(1 - 0.7 * range(0.82, 0.92, p));
+      const scene = SCENE_BOUNDS.findIndex((b) => p < b);
+      const current = scene === -1 ? SCENE_BOUNDS.length : scene;
+      if (scenesRef.current && scenesRef.current.dataset.active !== String(current)) {
+        scenesRef.current.dataset.active = String(current);
+        scenesRef.current.querySelectorAll("button").forEach((b, i) => {
+          if (i === current) b.setAttribute("aria-current", "step");
+          else b.removeAttribute("aria-current");
+        });
+      }
       for (const o of overlays) {
         const enter = range(o.inn[0], o.inn[1], p);
         const op = enter * (1 - range(o.out[0], o.out[1], p));
@@ -413,17 +426,31 @@ export function Journey({ drop }: { drop: Drop }) {
   }, [drop]);
 
   const f = drop.fragrance;
+  const chapters = ["World", "Course", drop.destination, f.name];
+  const jump = (at: number) => {
+    const section = sectionRef.current;
+    if (!section) return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const top = section.offsetTop + (section.offsetHeight - window.innerHeight) * at;
+    window.scrollTo({ top, behavior: still ? "auto" : "smooth" });
+  };
   return (
     <section ref={sectionRef} className="journey" aria-label={`The journey to ${drop.destination}`}>
       <div ref={stageRef} className="journey__stage">
         <canvas ref={canvasRef} className="journey__canvas" aria-hidden="true" />
 
-        <div className="journey__hud" aria-hidden="true">
-          <span ref={coordRef} />
-          <span ref={altRef} />
-          <span>
-            {drop.number} / {drop.chapterLine.toUpperCase()} / {drop.destination.toUpperCase()}
-          </span>
+        <div className="journey__hud">
+          <span ref={coordRef} aria-hidden="true" />
+          <span ref={altRef} className="journey__alt" aria-hidden="true" />
+          {/* Where you are in the flight, and a way to jump straight to any chapter (including the bottle). */}
+          <nav ref={scenesRef} className="journey__scenes" aria-label="Journey chapters" data-active="0">
+            {chapters.map((label, i) => (
+              <button key={label} type="button" onClick={() => jump(SCENE_STOPS[i])} aria-label={label} aria-current={i === 0 ? "step" : undefined}>
+                <span className="journey__tile" aria-hidden="true" />
+                <span className="journey__chapter">{label}</span>
+              </button>
+            ))}
+          </nav>
         </div>
 
         <div className="scene scene--world" data-in="-1,0" data-out="0.07,0.12">
@@ -435,7 +462,7 @@ export function Journey({ drop }: { drop: Drop }) {
           </h1>
         </div>
         <div className="scroll-hint" data-in="-1,0" data-out="0.01,0.04" aria-hidden="true">
-          Scroll to begin <span />
+          Scroll to begin · drag to spin <span />
         </div>
 
         <div className="scene scene--course" data-in="0.18,0.24" data-out="0.38,0.44" data-stagger="0.012">
@@ -471,7 +498,7 @@ export function Journey({ drop }: { drop: Drop }) {
             <p className="reveal__meta" data-part>
               Eau de parfum · {f.sizeMl} ml · {formatPrice(f.price.amount, f.price.currency)}
             </p>
-            <Link href={`/drops/${drop.slug}`} className="button" data-part>
+            <Link href={`/drops/${drop.slug}`} className="button button--solid" data-part>
               Explore Drop {drop.number}
             </Link>
           </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { getDrop } from "@/content/drops";
 import { Bottle } from "@/components/Bottle";
 import { useCart } from "@/lib/cart";
@@ -11,6 +11,17 @@ import { formatPrice } from "@/lib/format";
 export default function CartPage() {
   const { lines, ready, setQuantity, remove } = useCart();
   const [status, setStatus] = useState<{ busy: boolean; error?: string }>({ busy: false });
+  // The last line taken out of the bag, so a slip can be undone for a few seconds.
+  const [removed, setRemoved] = useState<{ slug: string; name: string; quantity: number } | null>(null);
+  useEffect(() => {
+    if (!removed) return;
+    const t = window.setTimeout(() => setRemoved(null), 8000);
+    return () => window.clearTimeout(t);
+  }, [removed]);
+  const removeLine = (slug: string, name: string, quantity: number) => {
+    remove(slug);
+    setRemoved({ slug, name, quantity });
+  };
   const items = lines.flatMap((l) => {
     const drop = getDrop(l.slug);
     return drop ? [{ ...l, drop }] : [];
@@ -37,9 +48,25 @@ export default function CartPage() {
   return (
     <div className="page cart">
       <header className="page-head">
-        <p className="eyebrow">Your bag</p>
         <h1>{ready && items.length === 0 ? "Your bag is empty." : "Ready for departure."}</h1>
       </header>
+      <p className="cart__undo" role="status">
+        {removed ? (
+          <>
+            Removed {removed.name} from your bag.{" "}
+            <button
+              type="button"
+              className="link"
+              onClick={() => {
+                setQuantity(removed.slug, removed.quantity);
+                setRemoved(null);
+              }}
+            >
+              Undo
+            </button>
+          </>
+        ) : null}
+      </p>
 
       {!ready ? null : items.length === 0 ? (
         <p>
@@ -56,18 +83,17 @@ export default function CartPage() {
                   <Bottle drop={drop} />
                 </Link>
                 <div className="line__info">
-                  <p className="eyebrow">Drop {drop.number} — {drop.destination}</p>
                   <h2>{drop.fragrance.name}</h2>
                   <p className="muted">
-                    {drop.fragrance.sizeMl} ml · {formatPrice(drop.fragrance.price.amount, drop.fragrance.price.currency)} each
+                    Drop {drop.number} · {drop.destination} · {drop.fragrance.sizeMl} ml · {formatPrice(drop.fragrance.price.amount, drop.fragrance.price.currency)} each
                   </p>
                   <div className="line__controls">
                     <div className="qty" role="group" aria-label={`Quantity of ${drop.fragrance.name}`}>
-                      <button type="button" onClick={() => setQuantity(drop.slug, quantity - 1)} aria-label="Decrease quantity">−</button>
+                      <button type="button" onClick={() => (quantity <= 1 ? removeLine(drop.slug, drop.fragrance.name, quantity) : setQuantity(drop.slug, quantity - 1))} aria-label="Decrease quantity">−</button>
                       <output>{quantity}</output>
                       <button type="button" onClick={() => setQuantity(drop.slug, quantity + 1)} aria-label="Increase quantity" disabled={quantity >= MAX_PER_LINE}>+</button>
                     </div>
-                    <button type="button" className="link" onClick={() => remove(drop.slug)}>
+                    <button type="button" className="link" onClick={() => removeLine(drop.slug, drop.fragrance.name, quantity)}>
                       Remove
                     </button>
                   </div>

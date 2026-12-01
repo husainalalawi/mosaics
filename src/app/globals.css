@@ -75,6 +75,23 @@ p {
   outline: 2px solid var(--accent);
   outline-offset: 3px;
 }
+/* Browser surfaces carry the palette too */
+::selection {
+  background: color-mix(in srgb, var(--accent) 45%, transparent);
+  color: var(--pearl);
+}
+html {
+  accent-color: var(--accent);
+  caret-color: var(--accent);
+  scrollbar-color: rgba(239, 233, 221, 0.22) var(--ink);
+}
+a {
+  text-decoration-thickness: 1px;
+  text-decoration-color: color-mix(in srgb, currentColor 45%, transparent);
+}
+a:hover {
+  text-decoration-color: currentColor;
+}
 .skip {
   position: absolute;
   left: -9999px;
@@ -292,8 +309,11 @@ ul.plain {
     gap: 28px;
     background: rgba(10, 12, 14, 0.97);
     opacity: 0;
+    visibility: hidden;
     pointer-events: none;
-    transition: opacity 250ms var(--ease-out);
+    transition:
+      opacity 250ms var(--ease-out),
+      visibility 0s linear 250ms;
   }
   .nav__links a {
     font-family: var(--serif);
@@ -303,7 +323,11 @@ ul.plain {
   }
   .nav--open .nav__links {
     opacity: 1;
+    visibility: visible;
     pointer-events: auto;
+    transition:
+      opacity 250ms var(--ease-out),
+      visibility 0s;
   }
 }
 
@@ -382,11 +406,13 @@ ul.plain {
 }
 .journey__hud {
   position: absolute;
+  z-index: 2;
   left: var(--gutter);
   right: var(--gutter);
   bottom: 22px;
-  display: flex;
-  justify-content: space-between;
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
   gap: 16px;
   font-size: 0.66rem;
   letter-spacing: 0.2em;
@@ -395,8 +421,69 @@ ul.plain {
   pointer-events: none;
   white-space: pre;
 }
+.journey__scenes {
+  justify-self: end;
+  display: flex;
+  gap: 4px;
+  pointer-events: auto;
+  white-space: nowrap;
+}
+.journey__scenes button {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 32px;
+  padding: 0 8px;
+  background: none;
+  border: 0;
+  color: var(--muted);
+  font: inherit;
+  letter-spacing: inherit;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: color 200ms ease;
+}
+.journey__scenes button[aria-current] {
+  color: var(--pearl);
+}
+@media (hover: hover) and (pointer: fine) {
+  .journey__scenes button:hover {
+    color: var(--pearl);
+  }
+}
+/* Each chapter is one tile of the mosaic: outlined until you reach it, then laid in gold. */
+.journey__tile {
+  width: 7px;
+  height: 7px;
+  border: 1px solid currentColor;
+  rotate: 45deg;
+  transition:
+    background-color 300ms var(--ease-out),
+    border-color 300ms var(--ease-out),
+    scale 300ms var(--ease-out);
+}
+.journey__scenes button[aria-current] .journey__tile {
+  background: var(--accent);
+  border-color: var(--accent);
+  scale: 1.25;
+}
 @media (max-width: 760px) {
-  .journey__hud span:last-child {
+  .journey__hud {
+    grid-template-columns: auto 1fr;
+    bottom: 14px;
+  }
+  .journey__alt {
+    display: none;
+  }
+  .journey__scenes {
+    gap: 0;
+  }
+  .journey__scenes button {
+    padding: 0 7px;
+    min-height: 44px;
+  }
+  /* On phones only the current chapter is named; the rest are tiles. */
+  .journey__scenes button:not([aria-current]) .journey__chapter {
     display: none;
   }
 }
@@ -614,11 +701,6 @@ ul.plain {
   background: var(--ink);
   padding: clamp(32px, 5vw, 72px) var(--gutter);
 }
-.pillars__n {
-  font-family: var(--serif);
-  color: var(--accent);
-  font-size: 1.2rem;
-}
 .pillars p {
   color: var(--muted);
 }
@@ -642,6 +724,21 @@ ul.plain {
 }
 .page-head h1 {
   max-width: 16ch;
+}
+.page-head__lede {
+  font-family: var(--serif);
+  font-style: italic;
+  font-size: clamp(1.4rem, 2.4vw, 2rem);
+  color: var(--muted);
+  margin-top: 0.4em;
+}
+.cart__undo {
+  min-height: 1.6em;
+  margin: -32px 0 32px;
+  color: var(--accent-soft);
+}
+.cart__undo .link {
+  color: var(--pearl);
 }
 .section-head {
   max-width: 760px;
@@ -687,6 +784,7 @@ ul.plain {
     linear-gradient(160deg, #1a2328, #0d1114);
 }
 .ph--light {
+  color: var(--paper-ink);
   background:
     repeating-linear-gradient(45deg, transparent 0 22px, rgba(23, 20, 15, 0.06) 22px 23px),
     repeating-linear-gradient(-45deg, transparent 0 22px, rgba(23, 20, 15, 0.06) 22px 23px),
@@ -856,6 +954,18 @@ details > ul {
   color: var(--muted);
   max-width: 42ch;
 }
+.drop-hero__route {
+  margin: -0.2em 0 1.4em;
+  font-size: 0.72rem;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--accent-soft);
+  font-variant-numeric: tabular-nums;
+}
+.drop-hero__route span {
+  margin-left: 0.8em;
+  color: var(--muted);
+}
 .drop-hero__price {
   font-size: 1.3rem;
   margin: 28px 0;
@@ -906,7 +1016,10 @@ details > ul {
   padding: 96px var(--gutter);
 }
 .drop-scent {
+  max-width: none;
+  padding-inline: max(var(--gutter), calc((100% - var(--max)) / 2 + var(--gutter)));
   border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, var(--ink) 0%, var(--ink) 35%, color-mix(in srgb, var(--sea) 70%, var(--ink)) 100%);
 }
 .notes {
   display: grid;
@@ -1123,7 +1236,7 @@ details > ul {
   padding: 0;
   margin: 0 0 24px;
 }
-.destinations li > * ,
+.destinations li > a,
 .destinations__next {
   display: grid;
   grid-template-columns: 64px 1fr auto;
@@ -1134,7 +1247,7 @@ details > ul {
   text-decoration: none;
 }
 .destinations__next {
-  opacity: 0.45;
+  color: var(--muted);
 }
 .destinations__n {
   color: var(--accent);
@@ -1276,8 +1389,11 @@ a.atlas__card:hover {
   color: var(--muted);
 }
 .atlas__card--next {
-  opacity: 0.5;
   border-style: dashed;
+  color: var(--muted);
+}
+.atlas__card--next .atlas__n {
+  color: var(--muted);
 }
 .atlas__unknown {
   font-family: var(--serif);

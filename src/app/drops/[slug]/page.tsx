@@ -44,10 +44,10 @@ export default async function DropPage({ params }: { params: Promise<{ slug: str
           </div>
         </div>
         <div className="drop-hero__info">
-          <p className="eyebrow">
-            Drop {drop.number} — {drop.destination}
-          </p>
           <h1>{f.name}</h1>
+          <p className="drop-hero__route">
+            Drop {drop.number} · {drop.destination} <span>{drop.coordinates[1].toFixed(2)}° N {drop.coordinates[0].toFixed(2)}° E</span>
+          </p>
           <p className="drop-hero__desc">{f.shortDescription}</p>
           <p className="drop-hero__price">
             {formatPrice(f.price.amount, f.price.currency)} <span>· Eau de parfum · {f.sizeMl} ml</span>
@@ -64,7 +64,6 @@ export default async function DropPage({ params }: { params: Promise<{ slug: str
       {/* 2. The scent */}
       <section className="drop-scent">
         <header className="section-head">
-          <p className="eyebrow">The scent</p>
           <h2>{f.profile}</h2>
         </header>
         <div className="notes">
@@ -98,7 +97,6 @@ export default async function DropPage({ params }: { params: Promise<{ slug: str
       {/* 3. The story behind the drop */}
       <section className="drop-story">
         <header className="section-head">
-          <p className="eyebrow">The story behind the drop</p>
           <h2>{drop.story.lead}</h2>
         </header>
         <div className="drop-story__grid">
@@ -114,7 +112,6 @@ export default async function DropPage({ params }: { params: Promise<{ slug: str
 
       {/* 4. The experience */}
       <section className="drop-experience">
-        <p className="eyebrow">The experience</p>
         <h2>{drop.experience.headline}</h2>
         <p>{drop.experience.summary}</p>
         <Link href="/the-experience" className="button">

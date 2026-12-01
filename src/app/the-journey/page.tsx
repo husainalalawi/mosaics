@@ -10,7 +10,6 @@ export default function JourneyPage() {
   return (
     <div className="page journal">
       <header className="page-head">
-        <p className="eyebrow">The Journey</p>
         <h1>
           We bottle places.
           <br />

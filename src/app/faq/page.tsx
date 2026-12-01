@@ -9,7 +9,6 @@ export default function FaqPage() {
   return (
     <div className="page narrow">
       <header className="page-head">
-        <p className="eyebrow">FAQ</p>
         <h1>The essentials.</h1>
         <DraftNote />
       </header>
