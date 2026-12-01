@@ -479,8 +479,14 @@ ul.plain {
     gap: 0;
   }
   .journey__scenes button {
-    padding: 0 7px;
+    justify-content: center;
+    min-width: 44px;
     min-height: 44px;
+    padding: 0 10px;
+  }
+  .journey__scenes button:not([aria-current]) {
+    min-width: 40px;
+    padding: 0;
   }
   /* On phones only the current chapter is named; the rest are tiles. */
   .journey__scenes button:not([aria-current]) .journey__chapter {
@@ -524,6 +530,14 @@ ul.plain {
   flex-direction: column;
   align-items: center;
   gap: 10px;
+}
+.scroll-hint small {
+  font-size: inherit;
+  white-space: nowrap;
+}
+.scroll-hint__drag {
+  margin-top: -6px;
+  opacity: 0.7;
 }
 .scroll-hint span {
   width: 1px;
@@ -630,6 +644,10 @@ ul.plain {
     gap: 16px;
     background: radial-gradient(60% 40% at 50% 32%, rgba(201, 162, 102, 0.3), transparent 70%);
   }
+  .scene--reveal {
+    /* Keep the copy and its button clear of the chapter tracker's tap row. */
+    padding-bottom: calc(14px + 44px + 32px);
+  }
   .reveal__bottle {
     justify-self: center;
     width: min(44vw, 200px);
@@ -731,6 +749,25 @@ ul.plain {
   font-size: clamp(1.4rem, 2.4vw, 2rem);
   color: var(--muted);
   margin-top: 0.4em;
+}
+/* Narrow phones: the chapter tracker needs the whole row, so the live coordinates step aside. */
+@media (max-width: 400px) {
+  .journey__hud > span:first-child {
+    display: none;
+  }
+  .journey__hud {
+    grid-template-columns: 1fr;
+  }
+}
+@media (max-width: 760px) and (max-height: 700px) {
+  .reveal__bottle {
+    width: auto;
+    height: 30svh;
+  }
+  .reveal__bottle .bottle {
+    height: 100%;
+    width: auto;
+  }
 }
 .cart__undo {
   min-height: 1.6em;

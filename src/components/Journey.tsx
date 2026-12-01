@@ -462,7 +462,9 @@ export function Journey({ drop }: { drop: Drop }) {
           </h1>
         </div>
         <div className="scroll-hint" data-in="-1,0" data-out="0.01,0.04" aria-hidden="true">
-          Scroll to begin · drag to spin <span />
+          <small>Scroll to begin</small>
+          <small className="scroll-hint__drag">Drag to spin</small>
+          <span />
         </div>
 
         <div className="scene scene--course" data-in="0.18,0.24" data-out="0.38,0.44" data-stagger="0.012">

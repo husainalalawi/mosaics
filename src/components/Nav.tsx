@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { site } from "@/content/site";
 import { currentDrop } from "@/content/drops";
 import { useCart } from "@/lib/cart";
@@ -13,6 +13,8 @@ export function Nav() {
   const { count, ready } = useCart();
   const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
+  const menuButton = useRef<HTMLButtonElement>(null);
+  const linksRef = useRef<HTMLElement>(null);
 
   const overLanding = pathname === "/";
   // The current drop leads the nav, so the product is always one tap away.
@@ -36,16 +38,27 @@ export function Nav() {
   }, [overLanding]);
   useEffect(() => {
     if (!open) return;
-    const onKey = (e: KeyboardEvent) => e.key === "Escape" && setOpen(false);
+    // While the phone menu is open, the page behind it can't be reached by Tab or a screen reader.
+    const behind = [document.getElementById("main"), document.querySelector("footer"), document.querySelector(".skip")];
+    behind.forEach((el) => el?.setAttribute("inert", ""));
+    linksRef.current?.querySelector("a")?.focus();
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      setOpen(false);
+      menuButton.current?.focus();
+    };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    return () => {
+      behind.forEach((el) => el?.removeAttribute("inert"));
+      window.removeEventListener("keydown", onKey);
+    };
   }, [open]);
   return (
     <header className={`nav ${overLanding ? "nav--clear" : ""} ${scrolled ? "nav--solid" : ""} ${open ? "nav--open" : ""}`}>
       <Link href="/" className="nav__logo" aria-label="Mosaics home">
         <Wordmark />
       </Link>
-      <nav className="nav__links" aria-label="Main">
+      <nav ref={linksRef} className="nav__links" aria-label="Main">
         {links.map((item) => (
           <Link key={item.href} href={item.href} aria-current={pathname.startsWith(item.href) ? "page" : undefined}>
             {item.label}
@@ -56,7 +69,7 @@ export function Nav() {
         <Link href="/cart" className="nav__bag" aria-label={`Bag, ${count} item${count === 1 ? "" : "s"}`}>
           Bag{ready && count > 0 ? <span className="nav__count">{count}</span> : null}
         </Link>
-        <button className="nav__menu" aria-expanded={open} aria-label="Menu" onClick={() => setOpen((o) => !o)}>
+        <button ref={menuButton} className="nav__menu" aria-expanded={open} aria-label="Menu" onClick={() => setOpen((o) => !o)}>
           <span />
           <span />
         </button>

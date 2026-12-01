@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { getDrop } from "@/content/drops";
 import { Bottle } from "@/components/Bottle";
 import { useCart } from "@/lib/cart";
@@ -13,11 +13,17 @@ export default function CartPage() {
   const [status, setStatus] = useState<{ busy: boolean; error?: string }>({ busy: false });
   // The last line taken out of the bag, so a slip can be undone for a few seconds.
   const [removed, setRemoved] = useState<{ slug: string; name: string; quantity: number } | null>(null);
+  const undoRef = useRef<HTMLButtonElement>(null);
+  const [holdUndo, setHoldUndo] = useState(false);
   useEffect(() => {
-    if (!removed) return;
-    const t = window.setTimeout(() => setRemoved(null), 8000);
-    return () => window.clearTimeout(t);
+    // The removed line's button is gone, so keyboard focus moves to Undo instead of falling to the page.
+    if (removed) undoRef.current?.focus({ preventScroll: true });
   }, [removed]);
+  useEffect(() => {
+    if (!removed || holdUndo) return;
+    const t = window.setTimeout(() => setRemoved(null), 15000);
+    return () => window.clearTimeout(t);
+  }, [removed, holdUndo]);
   const removeLine = (slug: string, name: string, quantity: number) => {
     remove(slug);
     setRemoved({ slug, name, quantity });
@@ -55,9 +61,15 @@ export default function CartPage() {
           <>
             Removed {removed.name} from your bag.{" "}
             <button
+              ref={undoRef}
               type="button"
               className="link"
+              onFocus={() => setHoldUndo(true)}
+              onBlur={() => setHoldUndo(false)}
+              onMouseEnter={() => setHoldUndo(true)}
+              onMouseLeave={() => setHoldUndo(false)}
               onClick={() => {
+                setHoldUndo(false);
                 setQuantity(removed.slug, removed.quantity);
                 setRemoved(null);
               }}
